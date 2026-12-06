@@ -1,0 +1,140 @@
+---
+title: Investigate an incident with a swarm
+sidebarTitle: Swarm
+description: Fan out parallel work with the built-in general-purpose async subagent, specialized workers, and conversation forks.
+---
+
+import ManagedDeepAgentsPublicBetaNote from '/snippets/python/langsmith/managed-deep-agents-public-beta-note.mdx';
+
+Investigating an incident or complex question in one thread is slow and fills a single context window with raw logs and dead ends. A swarm delegates independent workstreams to parallel [async subagents](/langsmith/python/managed-deep-agents-subagents#async-subagents) so each worker investigates in its own context window while the lead agent keeps talking to the user.
+
+Every deployed agent includes a built-in `general-purpose` async subagent that inherits the lead's model, tools, and skills. You can fan out dynamic parallel work with zero subagent setup, then add custom async subagents when you want a dedicated role, a fresh-eyes reviewer, or a forked copy of the conversation.
+
+<ManagedDeepAgentsPublicBetaNote />
+
+<Note>
+This Python example requires `managed-deepagents>=0.10.4` and the matching `mda` CLI.
+</Note>
+
+
+
+
+## Start with the built-in general-purpose subagent
+
+Every agent served by `mda dev` or a deployment includes an async [`general-purpose`](/oss/python/deepagents/subagents#the-general-purpose-subagent) subagent automatically. You do not need to declare `subagents` to run a parallel swarm:
+
+```python agent.py
+from managed_deepagents import define_deep_agent
+
+agent = define_deep_agent(
+    name="incident-investigator",
+    model="openai:gpt-6.1-sol",
+)
+```
+
+
+
+
+`general-purpose` inherits the lead's model, tools, MCP servers, and skills. It fits any self-contained task whose count or shape depends on the request: one worker per affected service, per hypothesis, per repository, or per open question.
+
+Instruct the lead in `instructions.md` to launch multiple `general-purpose` tasks in one turn:
+
+```markdown instructions.md
+# Incident investigator
+
+When an incident spans multiple services or open questions, launch one
+`general-purpose` task per workstream in the same turn with `start_async_task`
+so you can keep talking while they run. Use `task` instead when you need every
+result before replying.
+
+Each `general-purpose` task starts in a clean context window and does not see
+this conversation. Include the service, time range, symptoms, evidence, and
+expected output in every description. When all tasks report back, combine them
+into one report that separates confirmed findings from hypotheses.
+```
+
+Each task runs in its own thread, shares the lead's sandbox, and notifies the lead automatically when it finishes.
+
+## Add specialized and forked async subagents
+
+Add custom async subagents alongside `general-purpose` when you want reusable prompts, fresh-eyes isolation, or full conversation history:
+
+| Worker | Mode | Use when |
+| --- | --- | --- |
+| Built-in `general-purpose` | Isolated | Arbitrary parallel tasks whose shape varies per request |
+| Custom isolated (`researcher`) | Isolated | Repeated deep investigations with a dedicated prompt, model, or tool subset |
+| Fresh-eyes (`reviewer`) | Isolated | Checking a report, plan, or change without inheriting the lead's assumptions |
+| Conversation fork (`clone`) | `mode: "fork"` | Background work that depends on the conversation so far |
+
+```python agent.py expandable
+from managed_deepagents import define_deep_agent
+
+agent = define_deep_agent(
+    name="incident-investigator",
+    model="openai:gpt-6.1-sol",
+    subagents=[
+        {
+            "name": "clone",
+            "description": "A copy of the lead that starts with this conversation.",
+            "system_prompt": "Continue the requested work using the conversation context.",
+            "async": True,
+            "mode": "fork",
+        },
+        {
+            "name": "researcher",
+            "description": "Investigates one question, log source, or change set in depth.",
+            "system_prompt": "Answer the question you are given. Check sources and cite evidence.",
+            "async": True,
+        },
+        {
+            "name": "reviewer",
+            "description": "Reviews a draft report or mitigation plan with fresh eyes.",
+            "system_prompt": "Find what is wrong, missing, or unsupported. Cite evidence.",
+            "async": True,
+        },
+    ],
+)
+```
+
+
+
+
+Update `instructions.md` so the lead chooses the right worker for each job:
+
+```markdown instructions.md
+# Incident investigator
+
+For independent investigations (services, logs, recent changes, or past issues),
+fan out parallel `researcher` or `general-purpose` tasks in the same turn with
+`start_async_task`, passing all needed details in each description.
+
+Use `clone` when background work depends heavily on what has already been said
+in this conversation. Before sharing an important report or mitigation plan,
+have `reviewer` check it with fresh eyes.
+```
+
+## Try it
+
+Run the agent with `mda dev` or [deploy it](/langsmith/python/managed-deep-agents-deploy). Describe a multi-service incident with logs, recent changes, and open questions. Confirm the lead fans out parallel async tasks in one turn, keeps responding while they run, and synthesizes their findings once they report back.
+
+## Extend the pattern
+
+- Add read-only [tools](/langsmith/python/managed-deep-agents-tools) or [MCP servers](/langsmith/python/managed-deep-agents-mcp-connectors) so workers pull live logs, commits, and issues; scope `mcp` per subagent to restrict credentials.
+- Add a [Slack channel](/langsmith/python/managed-deep-agents-channels-slack) so teammates can start an investigation in a thread and keep chatting while background tasks run.
+- Assign a faster or cheaper `model` to high-volume fan-out workers while keeping a stronger model on the lead and `reviewer`.
+
+## See also
+
+- [Subagents](/langsmith/python/managed-deep-agents-subagents): configure delegation, `mode: "fork"`, and per-subagent MCP servers.
+- [Async subagents](/oss/python/deepagents/async-subagents): manage background task lifecycles.
+
+---
+
+<div className="source-links">
+<Callout icon="terminal-2">
+    [Connect these docs](/use-these-docs) to your agent of choice via MCP for real-time answers.
+</Callout>
+<Callout icon="edit">
+    [Edit this page on GitHub](https://github.com/langchain-ai/docs/edit/main/src/langsmith/managed-deep-agents-swarm.mdx) or [file an issue](https://github.com/langchain-ai/docs/issues/new/choose).
+</Callout>
+</div>
