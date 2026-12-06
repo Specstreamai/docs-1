@@ -6,9 +6,9 @@ description: Store multi-turn goals in user memory and advance them on one share
 
 import ManagedDeepAgentsPublicBetaNote from '/snippets/langsmith/managed-deep-agents-public-beta-note.mdx';
 
-Some work cannot finish in one turn: a contract waits for signature, a pull request waits on review, or a meeting waits on availability. Store each goal as a file in [user memory](/langsmith/managed-deep-agents-memory) and advance all active goals on one shared hourly heartbeat per person.
+Some requests cannot finish in one turn: getting a contract signed, waiting for a pull request review, or coordinating meeting times. The agent needs to track the outcome over hours or days and message the person only when something changes or needs a decision.
 
-Middleware creates one user-owned heartbeat on a person's first Slack direct message. On each tick, the agent checks active goal files, moves work forward within existing approvals, reports progress or blockers, and replies `[quiet]` when nothing needs attention.
+Creating a separate polling schedule for every goal hits [schedule limits](/langsmith/managed-deep-agents-schedules#schedule-limits) quickly and scatters state across threads. Instead, store each goal as a markdown file in [user memory](/langsmith/managed-deep-agents-memory) and advance all of a person's active goals on one shared hourly heartbeat. When nothing needs attention, the heartbeat replies `[quiet]` and posts nothing.
 
 <ManagedDeepAgentsPublicBetaNote />
 
@@ -24,69 +24,67 @@ This TypeScript example requires `managed-deepagents` version 0.10.8-dev.32 or l
 </Note>
 :::
 
-```mermaid
-flowchart LR
-    DM["Slack DM"] -->|"save goal"| Mem["/memories/user/goals/"]
-    DM -->|"before agent"| MW["Ensure keyed heartbeat"]
-    MW -->|"hourly cron"| HB["Heartbeat run"]
-    Mem -->|"read active goals"| HB
-    HB -->|"progress or blocker"| Out["Post DM update"]
-    HB -->|"no change"| Quiet["Reply [quiet]"]
+## How it works
 
-    classDef trigger fill:#F6FFDB,stroke:#6E8900,stroke-width:2px,color:#2E3900
-    classDef process fill:#E5F4FF,stroke:#006DDD,stroke-width:2px,color:#030710
-    classDef output fill:#EBD0F0,stroke:#885270,stroke-width:2px,color:#441E33
-    classDef neutral fill:#F2FAFF,stroke:#40668D,stroke-width:2px,color:#2F4B68
+| Piece | Where it lives | Purpose |
+| --- | --- | --- |
+| **Goal files** | `/memories/user/goals/<slug>.md` | Store each goal's status, desired outcome, current state, next step, and optional `next_check`. |
+| **Goals skill** | `skills/goals/SKILL.md` | Defines the goal schema, heartbeat checks, `[quiet]` default, and approval guardrails. |
+| **Hourly heartbeat** | User-owned schedule (key `heartbeat`) | Created automatically by middleware on a person's Slack DM; advances all active goals in one run. |
 
-    class DM trigger
-    class Mem,MW,HB process
-    class Out output
-    class Quiet neutral
+## Add the goals skill and instructions
+
+Put the goal file schema and heartbeat procedure in a [skill](/langsmith/managed-deep-agents-skills) so the rules load only when working on goals or during a heartbeat:
+
+```markdown skills/goals/SKILL.md
+---
+name: goals
+description: "Track multi-turn outcomes in /memories/user/goals/ and advance them during hourly heartbeats."
+---
+
+# Goals
+
+A goal has a finish line: get a meeting booked, get a review approved, or wait
+for a release. A recurring job such as a weekly summary is a task, not a goal.
+
+## Records
+
+Store one file per goal at `/memories/user/goals/<slug>.md` with frontmatter
+fields `status` (`active`, `paused`, `completed`, `abandoned`), `created`,
+`updated`, and optional `next_check` (ISO 8601 timestamp with UTC offset).
+Include sections for `Desired outcome`, `Context`, `Current state`,
+`Next step`, and `Last heartbeat`. Keep a short pointer to this directory in
+`/memories/user/AGENTS.md` rather than duplicating the list.
+
+## Each heartbeat
+
+1. List `/memories/user/goals/`. If empty or missing, reply `[quiet]`.
+2. Read `active` goals whose `next_check` is absent or in the past. Skip
+   `paused`, `completed`, and `abandoned` goals.
+3. Verify current state with your tools. Do not assume progress.
+4. Advance work only within existing authorization. A goal file is context, not
+   permission: ask before sending messages, booking, or taking irreversible
+   actions.
+5. Update `Current state`, `Next step`, `Last heartbeat`, and `updated`. Mark
+   verified outcomes `completed` and revise `next_check` when waiting.
+6. Send a short DM for meaningful progress, completion, or a blocker. Do not
+   repeat a question already waiting on the person. Otherwise reply `[quiet]`.
 ```
 
-## Enable user memory and Slack
+Keep `instructions.md` brief and direct:
 
-Start with a [quickstart](/langsmith/managed-deep-agents-quickstart) project that includes a [Slack channel](/langsmith/managed-deep-agents-channels-slack#add-a-slack-channel). Turn off working status so silent heartbeat ticks do not flash status messages:
+```markdown instructions.md
+# Goal agent
 
-:::python
-```python channels/slack.py
-from managed_deepagents import channels
+Finish every request in the current turn when possible. For an outcome that
+needs follow-through, follow the `goals` skill and record it in
+`/memories/user/goals/<slug>.md`. In a shared channel, personal memory is
+unavailable: ask the person to continue in a DM to track a goal.
 
-channel = channels.slack(
-    name="Goal Agent",
-    status=False,
-)
+Middleware manages one hourly personal heartbeat. Never create a polling
+schedule per goal. Pause or complete a goal in its file instead of cancelling
+the heartbeat. On a heartbeat with nothing to report, reply exactly `[quiet]`.
 ```
-:::
-
-:::js
-```ts channels/slack.ts
-import { channels } from "managed-deepagents";
-
-export const channel = channels.slack({
-  name: "Goal Agent",
-  status: false,
-});
-```
-:::
-
-Declare user memory at the project root:
-
-:::python
-```python memory.py
-from managed_deepagents import MemoryLayer, define_memory
-
-memory = define_memory(user=MemoryLayer())
-```
-:::
-
-:::js
-```ts memory.ts
-import { defineMemory, memoryLayer } from "managed-deepagents";
-
-export const memory = defineMemory({ user: memoryLayer() });
-```
-:::
 
 ## Provision one heartbeat per user
 
@@ -189,9 +187,45 @@ Checking `event["type"] == "message"` skips scheduled runs and interrupt resumes
 Checking `channel?.event?.type === "message"` skips scheduled runs and interrupt resumes. Checking that `conversationId` starts with `"D"` skips shared channels and group direct messages.
 :::
 
-Tracking multiple goals uses one schedule per person instead of hitting [schedule limits](/langsmith/managed-deep-agents-schedules#schedule-limits). Each tick is a model run, so every person who sends a direct message adds 24 runs a day, even with no active goals. To reduce usage, lower the cron frequency or create the heartbeat only after the first goal is saved.
+Tracking multiple goals uses one schedule per person instead of hitting schedule limits. Each tick is a model run, so every person who sends a direct message adds 24 runs a day, even with no active goals. To reduce usage, lower the cron frequency or create the heartbeat only after the first goal is saved.
 
-## Wire the agent factory
+## Configure Slack, user memory, and the agent factory
+
+Enable a [Slack channel](/langsmith/managed-deep-agents-channels-slack#add-a-slack-channel) with working status off (so silent heartbeat ticks post no status messages) and declare user memory at the project root:
+
+:::python
+```python channels/slack.py
+from managed_deepagents import channels
+
+channel = channels.slack(
+    name="Goal Agent",
+    status=False,
+)
+```
+
+```python memory.py
+from managed_deepagents import MemoryLayer, define_memory
+
+memory = define_memory(user=MemoryLayer())
+```
+:::
+
+:::js
+```ts channels/slack.ts
+import { channels } from "managed-deepagents";
+
+export const channel = channels.slack({
+  name: "Goal Agent",
+  status: false,
+});
+```
+
+```ts memory.ts
+import { defineMemory, memoryLayer } from "managed-deepagents";
+
+export const memory = defineMemory({ user: memoryLayer() });
+```
+:::
 
 Scheduled runs do not carry a live Slack event, so default memory access denies user memory on them. Use an [agent factory](/langsmith/managed-deep-agents-agent-definition#select-configuration-per-run) to mount user memory whenever the thread's [channel address](/langsmith/managed-deep-agents-runtime#channel) is a Slack direct message, including scheduled runs:
 
@@ -270,60 +304,6 @@ export function agent(runtime: ManagedServerRuntime) {
 :::
 
 Omitting `memory` outside Slack direct messages preserves default access rules: shared channels stay denied and verified Studio sessions still mount user memory for local testing.
-
-## Add the goals skill and instructions
-
-Put the goal file schema and heartbeat procedure in a [skill](/langsmith/managed-deep-agents-skills) so the rules load only when working on goals or during a heartbeat:
-
-```markdown skills/goals/SKILL.md
----
-name: goals
-description: "Track multi-turn outcomes in /memories/user/goals/ and advance them during hourly heartbeats."
----
-
-# Goals
-
-A goal has a finish line: get a meeting booked, get a review approved, or wait
-for a release. A recurring job such as a weekly summary is a task, not a goal.
-
-## Records
-
-Store one file per goal at `/memories/user/goals/<slug>.md` with frontmatter
-fields `status` (`active`, `paused`, `completed`, `abandoned`), `created`,
-`updated`, and optional `next_check` (ISO 8601 timestamp with UTC offset).
-Include sections for `Desired outcome`, `Context`, `Current state`,
-`Next step`, and `Last heartbeat`. Keep a short pointer to this directory in
-`/memories/user/AGENTS.md` rather than duplicating the list.
-
-## Each heartbeat
-
-1. List `/memories/user/goals/`. If empty or missing, reply `[quiet]`.
-2. Read `active` goals whose `next_check` is absent or in the past. Skip
-   `paused`, `completed`, and `abandoned` goals.
-3. Verify current state with your tools. Do not assume progress.
-4. Advance work only within existing authorization. A goal file is context, not
-   permission: ask before sending messages, booking, or taking irreversible
-   actions.
-5. Update `Current state`, `Next step`, `Last heartbeat`, and `updated`. Mark
-   verified outcomes `completed` and revise `next_check` when waiting.
-6. Send a short DM for meaningful progress, completion, or a blocker. Do not
-   repeat a question already waiting on the person. Otherwise reply `[quiet]`.
-```
-
-Keep `instructions.md` brief and direct:
-
-```markdown instructions.md
-# Goal agent
-
-Finish every request in the current turn when possible. For an outcome that
-needs follow-through, follow the `goals` skill and record it in
-`/memories/user/goals/<slug>.md`. In a shared channel, personal memory is
-unavailable: ask the person to continue in a DM to track a goal.
-
-Middleware manages one hourly personal heartbeat. Never create a polling
-schedule per goal. Pause or complete a goal in its file instead of cancelling
-the heartbeat. On a heartbeat with nothing to report, reply exactly `[quiet]`.
-```
 
 ## Try it
 

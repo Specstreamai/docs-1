@@ -6,7 +6,9 @@ description: Fan out parallel work with the built-in general-purpose async subag
 
 import ManagedDeepAgentsPublicBetaNote from '/snippets/langsmith/managed-deep-agents-public-beta-note.mdx';
 
-A swarm splits work across parallel [async subagents](/langsmith/managed-deep-agents-subagents#async-subagents) while the lead agent keeps talking to the user. Every deployed agent includes a built-in `general-purpose` async subagent that inherits the lead's model, tools, and skills. You can fan out flexible parallel work with no subagent configuration, and add custom async subagents for dedicated roles, fresh-eyes review, or conversation forks.
+Investigating an incident or complex question in one thread is slow and fills a single context window with raw logs and dead ends. A swarm delegates independent workstreams to parallel [async subagents](/langsmith/managed-deep-agents-subagents#async-subagents) so each worker investigates in its own context window while the lead agent keeps talking to the user.
+
+Every deployed agent includes a built-in `general-purpose` async subagent that inherits the lead's model, tools, and skills. You can fan out dynamic parallel work with zero subagent setup, then add custom async subagents when you want a dedicated role, a fresh-eyes reviewer, or a forked copy of the conversation.
 
 <ManagedDeepAgentsPublicBetaNote />
 
@@ -21,25 +23,6 @@ This Python example requires `managed-deepagents>=0.10.4` and the matching `mda`
 This TypeScript example requires `managed-deepagents` version 0.10.0 or later and the matching `mda` CLI.
 </Note>
 :::
-
-```mermaid
-flowchart LR
-    Lead["Lead agent"] -->|"start_async_task (parallel)"| GP["general-purpose / researcher (isolated)"]
-    Lead -->|"start_async_task (mode: fork)"| Clone["clone (full history)"]
-    GP -->|"findings"| Synth["Lead synthesizes report"]
-    Clone -->|"background result"| Synth
-    Synth -->|"fresh-eyes check"| Rev["reviewer (isolated)"]
-
-    classDef trigger fill:#F6FFDB,stroke:#6E8900,stroke-width:2px,color:#2E3900
-    classDef process fill:#E5F4FF,stroke:#006DDD,stroke-width:2px,color:#030710
-    classDef output fill:#EBD0F0,stroke:#885270,stroke-width:2px,color:#441E33
-    classDef decision fill:#FDF3FF,stroke:#7E65AE,stroke-width:2px,color:#504B5F
-
-    class Lead trigger
-    class GP,Clone process
-    class Synth output
-    class Rev decision
-```
 
 ## Start with the built-in general-purpose subagent
 

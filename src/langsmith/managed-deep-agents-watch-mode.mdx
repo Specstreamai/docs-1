@@ -6,7 +6,9 @@ description: Build a Slack agent that follows threads or channels, stays quiet b
 
 import ManagedDeepAgentsPublicBetaNote from '/snippets/langsmith/managed-deep-agents-public-beta-note.mdx';
 
-Watch mode lets a [Slack-connected agent](/langsmith/managed-deep-agents-channels-slack) follow conversation replies without waiting for a mention on every message. The agent decides from context whether to reply or stay silent, and can schedule, list, and cancel follow-up check-ins scoped to that thread.
+In team Slack channels, requiring an `@mention` on every reply forces people to keep pulling the agent back into an ongoing discussion, while replying to every message creates noise. Watch mode lets a [Slack-connected agent](/langsmith/managed-deep-agents-channels-slack) follow a thread or channel, read every message, and reply only when it can add value. On every other message, it responds with `[quiet]` and posts nothing.
+
+Pair watch mode with thread-scoped check-ins so the agent can follow up later (for example, checking a deploy 15 minutes after rollout) and let anyone in the thread list or cancel pending checks.
 
 <ManagedDeepAgentsPublicBetaNote />
 
