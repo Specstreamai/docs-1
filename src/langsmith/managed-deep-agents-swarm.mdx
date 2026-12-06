@@ -22,17 +22,24 @@ This TypeScript example requires `managed-deepagents` version 0.10.0 or later an
 </Note>
 :::
 
-<img
-  className="block dark:hidden"
-  src="/langsmith/images/managed-deep-agents-swarm-light.png"
-  alt="Mock incident-investigator chat launching logs-investigator, changes-investigator, and issues-investigator in parallel via start_async_task and combining their findings into one report."
-/>
+```mermaid
+flowchart LR
+    Lead["Lead agent"] -->|"start_async_task (parallel)"| GP["general-purpose / researcher (isolated)"]
+    Lead -->|"start_async_task (mode: fork)"| Clone["clone (full history)"]
+    GP -->|"findings"| Synth["Lead synthesizes report"]
+    Clone -->|"background result"| Synth
+    Synth -->|"fresh-eyes check"| Rev["reviewer (isolated)"]
 
-<img
-  className="hidden dark:block"
-  src="/langsmith/images/managed-deep-agents-swarm-dark.png"
-  alt="Mock incident-investigator chat launching logs-investigator, changes-investigator, and issues-investigator in parallel via start_async_task and combining their findings into one report."
-/>
+    classDef trigger fill:#F6FFDB,stroke:#6E8900,stroke-width:2px,color:#2E3900
+    classDef process fill:#E5F4FF,stroke:#006DDD,stroke-width:2px,color:#030710
+    classDef output fill:#EBD0F0,stroke:#885270,stroke-width:2px,color:#441E33
+    classDef decision fill:#FDF3FF,stroke:#7E65AE,stroke-width:2px,color:#504B5F
+
+    class Lead trigger
+    class GP,Clone process
+    class Synth output
+    class Rev decision
+```
 
 ## Start with the built-in general-purpose subagent
 

@@ -293,7 +293,7 @@
                         "group": "Patterns",
                         "pages": [
                           "langsmith/python/managed-deep-agents-patterns",
-                          "langsmith/python/managed-deep-agents-tutorial",
+                          "langsmith/python/managed-deep-agents-playbooks",
                           "langsmith/python/managed-deep-agents-watch-mode",
                           "langsmith/python/managed-deep-agents-goal-oriented",
                           "langsmith/python/managed-deep-agents-dreaming",
@@ -908,7 +908,7 @@
                         "group": "Patterns",
                         "pages": [
                           "langsmith/javascript/managed-deep-agents-patterns",
-                          "langsmith/javascript/managed-deep-agents-tutorial",
+                          "langsmith/javascript/managed-deep-agents-playbooks",
                           "langsmith/javascript/managed-deep-agents-watch-mode",
                           "langsmith/javascript/managed-deep-agents-goal-oriented",
                           "langsmith/javascript/managed-deep-agents-dreaming",
@@ -3352,8 +3352,20 @@
       "destination": "/langsmith/python/managed-deep-agents-tools"
     },
     {
+      "source": "/langsmith/managed-deep-agents-playbooks",
+      "destination": "/langsmith/python/managed-deep-agents-playbooks"
+    },
+    {
       "source": "/langsmith/managed-deep-agents-tutorial",
-      "destination": "/langsmith/python/managed-deep-agents-tutorial"
+      "destination": "/langsmith/python/managed-deep-agents-playbooks"
+    },
+    {
+      "source": "/langsmith/python/managed-deep-agents-tutorial",
+      "destination": "/langsmith/python/managed-deep-agents-playbooks"
+    },
+    {
+      "source": "/langsmith/javascript/managed-deep-agents-tutorial",
+      "destination": "/langsmith/javascript/managed-deep-agents-playbooks"
     },
     {
       "source": "/langsmith/polly",
