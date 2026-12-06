@@ -67,7 +67,7 @@ Each watch uses its own slug (`watchlist-<slug>`) and settings file.
 
 Add a second skill that defines how the agent adopts, edits, stops, and runs any playbook:
 
-```markdown skills/playbooks/SKILL.md
+```markdown skills/playbooks/SKILL.md expandable
 ---
 name: playbooks
 description: "How playbooks (skills whose description starts with \"Playbook:\") are adopted on a schedule, changed, stopped, and run with personal settings."
@@ -125,7 +125,7 @@ npm install langchain zod @langchain/openai
 :::
 
 :::python
-```python tools/playbooks.py
+```python tools/playbooks.py expandable
 import re
 
 from langchain.tools import tool
@@ -196,7 +196,7 @@ async def cancel_schedule(
 :::
 
 :::js
-```ts tools/playbooks.ts
+```ts tools/playbooks.ts expandable
 import { tool } from "langchain";
 import {
   ScheduleExistsError,
@@ -336,7 +336,7 @@ Install the model provider package (factory definitions do not auto-install prov
 uv add langchain-openai
 ```
 
-```python agent.py
+```python agent.py expandable
 from managed_deepagents import (
     ManagedServerRuntime,
     MemoryLayer,
@@ -375,7 +375,7 @@ def agent(runtime: ManagedServerRuntime):
 :::
 
 :::js
-```ts agent.ts
+```ts agent.ts expandable
 import {
   defineDeepAgent,
   defineMemory,

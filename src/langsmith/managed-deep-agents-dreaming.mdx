@@ -36,7 +36,7 @@ This TypeScript example requires `managed-deepagents` version 0.10.8-dev.32 or l
 
 Put the consolidation rules in a [skill](/langsmith/managed-deep-agents-skills) so they load only during nightly runs:
 
-```markdown skills/dreaming/SKILL.md
+```markdown skills/dreaming/SKILL.md expandable
 ---
 name: dreaming
 description: "Nightly memory consolidation: organize /memories/user/buffer.md into AGENTS.md and topic files."
@@ -85,7 +85,7 @@ memory and the buffer.
 Add [middleware](/langsmith/managed-deep-agents-middleware) that creates one nightly user-owned dreaming schedule on each person's Slack direct message. Using `key` with `"do_nothing"` guarantees one schedule per person without listing or deduplicating, and leaves paused schedules as configured:
 
 :::python
-```python middleware/dreaming.py
+```python middleware/dreaming.py expandable
 from langchain.agents.middleware import AgentMiddleware, AgentState
 from langgraph.runtime import Runtime
 from managed_deepagents import ManagedRuntime, SlackChannelAddress
@@ -137,7 +137,7 @@ Install the middleware and model packages:
 npm install langchain @langchain/openai
 ```
 
-```ts middleware/dreaming.ts
+```ts middleware/dreaming.ts expandable
 import { createMiddleware } from "langchain";
 import type { ManagedRuntime } from "managed-deepagents";
 
@@ -228,7 +228,7 @@ Install the model provider package (factory definitions do not auto-install prov
 uv add langchain-openai
 ```
 
-```python agent.py
+```python agent.py expandable
 from managed_deepagents import (
     ManagedServerRuntime,
     MemoryLayer,
@@ -262,7 +262,7 @@ def agent(runtime: ManagedServerRuntime):
 :::
 
 :::js
-```ts agent.ts
+```ts agent.ts expandable
 import {
   defineDeepAgent,
   defineMemory,
